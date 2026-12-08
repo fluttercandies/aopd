@@ -94,7 +94,12 @@ class AopdFlutterTarget extends FlutterTarget {
     // annotations are stored as ConstantExpression rather than
     // RedirectingFactoryInvocation. Pass coreTypes so SDK helpers (dart:core
     // ==, List/Map []) resolve even under --no-link-platform (#33).
-    _aopTransformer.transform(component, coreTypes: coreTypes, logger: logger);
+    _aopTransformer.transform(
+      component,
+      coreTypes: coreTypes,
+      librariesToTransform: libraries,
+      logger: logger,
+    );
   }
 }
 

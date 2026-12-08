@@ -1,12 +1,7 @@
 // Copyright 2026 AOPD contributors. All rights reserved.
 // Use of this source code is governed by the MIT license in the LICENSE file.
 
-// ignore: unused_import
-import 'package:example/aop/aspects/advanced_recipes_aspect.dart';
-// ignore: unused_import
-import 'package:example/aop/aspects/auto_analytics_aspect.dart';
-// ignore: unused_import
-import 'package:example/aop/aspects/basic_annotations_aspect.dart';
+import 'package:example/aop/aspects/aspects.dart';
 import 'package:example/app/aopd_showcase_app.dart';
 import 'package:example/l10n/app_locale_controller.dart';
 import 'package:example/shared/demo_event_log.dart';
@@ -14,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  ensureExampleAspectsLinked();
   setUp(() {
     DemoEventLog.instance.clear();
     AppLocaleController.instance.setChoice(AppLocaleChoice.system);

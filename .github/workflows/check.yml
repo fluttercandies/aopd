@@ -2,8 +2,8 @@ name: AOPD check
 
 # Verifies an AOPD branch against a specific Flutter SDK version.
 #
-# - push / pull_request: auto-runs the FULL check (analyze + unit tests +
-#   root flutter tests + clean example flutter tests).
+# - pull_request and pushes to main/master: auto-run the FULL check (analyze +
+#   unit tests + root flutter tests + clean example flutter tests).
 # - workflow_dispatch: manual run where you pick the branch/tag (`ref`) and the
 #   Flutter version (`flutter_version`) and the mode (fast/full). This is how you
 #   verify a future version branch, e.g. ref=flutter-3.44.1, flutter_version=3.44.1.
@@ -16,7 +16,9 @@ name: AOPD check
 
 on:
   push:
-    branches: ['**']
+    branches:
+      - main
+      - master
   pull_request:
     branches: ['**']
   workflow_dispatch:
