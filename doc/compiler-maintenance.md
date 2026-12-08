@@ -43,6 +43,27 @@ merge upstream logic while keeping AOPD-specific identifiers:
 The diff between the upstream tracker and the AOPD tracker should remain focused
 on those AOPD-specific changes.
 
+## Location Runtime Contract Audit
+
+Every Flutter/Dart SDK upgrade must explicitly audit `lib/src/location.dart`,
+even when the file does not need to change. Compare it with:
+
+- Flutter's private `_HasCreationLocation` and `_Location` classes;
+- Dart's `dart:developer` `CreationLocation` type when present;
+- the named arguments emitted by AOPD's widget-location tracker; and
+- AOPD consumers of `AopHasCreationLocation` and `AopLocation`.
+
+Check constructor field names and types, getter/field nullability, formatting or
+serialization behavior used by consumers, and AOPD-only fields such as
+`ownerImportUri`. Record the audit result in the SDK upgrade PR, including when
+the result is "no runtime change required".
+
+Do not mechanically copy a private upstream class: `AopLocation` is AOPD's
+public runtime contract. If upstream changes require an update, change the
+runtime type, tracker, consumers, and regression coverage together. Treat a
+nullability change as a public API compatibility decision rather than a mirror
+refresh.
+
 ## Snapshot Generation
 
 Normal Flutter builds invoke snapshot preparation through the patched Flutter
@@ -134,6 +155,24 @@ AOPD 专属标识符：
 - `ownerImportUri`
 
 上游 tracker 与 AOPD tracker 的 diff 应尽量只集中在这些 AOPD 专属改动上。
+
+## Location 运行时契约审计
+
+每次升级 Flutter/Dart SDK 都必须显式审计 `lib/src/location.dart`，即使最终不需要
+修改该文件。需要对比：
+
+- Flutter 私有的 `_HasCreationLocation` 和 `_Location`；
+- Dart 提供时的 `dart:developer` `CreationLocation`；
+- AOPD widget-location tracker 生成的命名参数；
+- `AopHasCreationLocation` 和 `AopLocation` 的 AOPD 使用方。
+
+检查构造参数名称与类型、getter/field 的可空性、使用方依赖的格式化或序列化行为，
+以及 `ownerImportUri` 等 AOPD 专属字段。SDK 升级 PR 必须记录审计结论；即使结论是
+“运行时无需修改”，也要明确写出。
+
+不要机械复制上游私有类：`AopLocation` 是 AOPD 的公开运行时契约。如果上游变化要求
+调整，应同时更新运行时类型、tracker、使用方和回归测试。可空性变更属于公开 API
+兼容性决策，不能仅作为 mirror 刷新处理。
 
 ## Snapshot 生成
 
