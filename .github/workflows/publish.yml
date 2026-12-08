@@ -35,9 +35,12 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
 
+      - name: Configure pub.dev credentials
+        env:
+          CREDENTIAL_JSON: ${{ secrets.CREDENTIAL_JSON }}
+        run: |
+          mkdir -p "$HOME/.config/dart"
+          printf '%s' "$CREDENTIAL_JSON" > "$HOME/.config/dart/pub-credentials.json"
+
       - name: Publish
-        uses: k-paxian/dart-package-publisher@master
-        with:
-          credentialJson: ${{ secrets.CREDENTIAL_JSON }}
-          flutter: true
-          skipTests: true
+        run: flutter pub publish --force
