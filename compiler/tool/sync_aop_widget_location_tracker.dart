@@ -34,7 +34,7 @@ void main(List<String> args) {
   }
 
   final String upstream = upstreamFile.readAsStringSync();
-  // Flutter 3.47.2 (Dart 3.13) introduced the new dart:developer creation
+  // Flutter 3.47.x (Dart 3.13) introduced the new dart:developer creation
   // location tracker in the upstream file. That implementation has a
   // different class hierarchy and cannot be text-patched into AOPD's
   // package:aopd location runtime. Keep the AOPD tracker as a deliberate

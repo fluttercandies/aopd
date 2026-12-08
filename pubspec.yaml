@@ -1,6 +1,6 @@
 name: aopd
 description: A Flutter/Dart AOP and compiler-extension framework with app-local frontend-server snapshots and SDK-mirror-friendly compiler integration.
-version: 0.3.1
+version: 0.3.2
 repository: https://github.com/fluttercandies/aopd
 issue_tracker: https://github.com/fluttercandies/aopd/issues
 topics:
@@ -15,8 +15,8 @@ environment:
   # workspace mirrors a specific SDK's frontend_server/kernel/vm sources, and
   # Flutter 3.47.x ships Dart 3.13.x. pub.dev deprecates Flutter upper bounds
   # (https://dart.dev/go/flutter-upper-bound-deprecation), so we pin Dart only.
-  sdk: ">=3.13.2 <3.14.0"
-  flutter: ">=3.47.2"
+  sdk: ">=3.13.7 <3.14.0"
+  flutter: ">=3.47.9"
 dependencies:
   flutter:
     sdk: flutter

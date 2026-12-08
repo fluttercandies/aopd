@@ -1,3 +1,7 @@
+## 0.3.2
+
+- Support Flutter 3.47.9 / Dart 3.13.7.
+
 ## 0.3.1
 
 - Keep all registered aspects reachable before multi-entry and resident
