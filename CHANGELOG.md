@@ -1,3 +1,13 @@
+## 0.3.1
+
+- Keep all registered aspects reachable before multi-entry and resident
+  compilation starts, preventing silent `@Execute` / `@Inject` misses.
+- Keep Flutter dependency resolution from dirtying publish dry-run checkouts.
+
+## 0.3.0
+
+- Support Flutter 3.47.2 / Dart 3.13.2.
+
 ## 0.2.0
 
 - Support Flutter 3.44.1.

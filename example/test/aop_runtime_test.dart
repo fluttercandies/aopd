@@ -42,11 +42,10 @@ import 'package:example/shared/demo_event_log.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// Ensure all aspects are reachable so the compiler weaves them.
-// ignore: unused_import
 import 'package:example/aop/aspects/aspects.dart';
 
 void main() {
+  ensureExampleAspectsLinked();
   setUp(() => DemoEventLog.instance.clear());
 
   test('@Execute wraps the body; proceed() runs the original (+100)', () {

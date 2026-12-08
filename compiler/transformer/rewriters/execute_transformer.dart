@@ -5,6 +5,7 @@ import 'package:kernel/ast.dart';
 
 import 'aop_item_info.dart';
 import 'aop_transform_utils.dart';
+
 //
 // class AopStatementsInsertInfo {
 //   AopStatementsInsertInfo(
@@ -29,11 +30,13 @@ class AopExecuteImplTransformer extends Transformer {
   AopExecuteImplTransformer(
     this._aopItemInfoList,
     this._libraryMap,
-    this._uriToSource,
-  );
+    this._uriToSource, {
+    Map<String, Library>? lookupLibraryMap,
+  }) : _lookupLibraryMap = lookupLibraryMap ?? _libraryMap;
 
   final List<AopItemInfo> _aopItemInfoList;
   final Map<String, Library> _libraryMap;
+  final Map<String, Library> _lookupLibraryMap;
   final Map<Uri, Source> _uriToSource;
 
   Set<Library> _filterLibraryWithAopItemInfo(
@@ -109,10 +112,7 @@ class AopExecuteImplTransformer extends Transformer {
     for (Procedure procedure in library.procedures) {
       if (procedure.isStatic == aopItemInfo.requiredIsStatic &&
           procedure.function.body != null &&
-          procedure
-              .function
-              .typeParameters
-              .isEmpty) // Generic type annotated procedures can not be manipulated as lack of type information.
+          procedure.function.typeParameters.isEmpty) // Generic type annotated procedures can not be manipulated as lack of type information.
       {
         if (aopItemInfo.isRegex) {
           if (aopItemInfo.methodNameRegex.hasMatch(procedure.name.text)) {
@@ -267,7 +267,7 @@ class AopExecuteImplTransformer extends Transformer {
                 // a diagnostic instead of `null!` (which would abort the rest
                 // of this aspect item's members).
                 final Member? patch = _filterFirstMatchPatchClassMember(
-                  _libraryMap,
+                  _lookupLibraryMap,
                   filteredMember,
                   aopItemInfo,
                 );
@@ -374,14 +374,13 @@ class AopExecuteImplTransformer extends Transformer {
     // central proceed() branch, pass a self-contained proceed closure that
     // invokes the moved stub directly. This makes the woven site independent of
     // any central dispatch table (incremental/hot-reload safe).
-    final Expression proceedClosure =
-        AopUtils.buildExecuteProceedClosure(
-          aopItemInfo,
-          originalStubProcedure,
-          originalProcedure,
-          shouldReturn: shouldReturn,
-          isInstance: false,
-        );
+    final Expression proceedClosure = AopUtils.buildExecuteProceedClosure(
+      aopItemInfo,
+      originalStubProcedure,
+      originalProcedure,
+      shouldReturn: shouldReturn,
+      isInstance: false,
+    );
     functionNode.body = createPointcutCallFromOriginal(
       originalLibrary,
       aopItemInfo,
@@ -430,15 +429,14 @@ class AopExecuteImplTransformer extends Transformer {
     // M5.4: pass a self-contained proceed closure that invokes the moved stub
     // via `(pc.target as OriginalClass).stub(...)`, instead of an aop_stub_N
     // method on PointCut + central proceed() branch.
-    final Expression proceedClosure =
-        AopUtils.buildExecuteProceedClosure(
-          aopItemInfo,
-          originalStubProcedure,
-          originalProcedure,
-          shouldReturn: shouldReturn,
-          isInstance: true,
-          instanceClass: originalClass,
-        );
+    final Expression proceedClosure = AopUtils.buildExecuteProceedClosure(
+      aopItemInfo,
+      originalStubProcedure,
+      originalProcedure,
+      shouldReturn: shouldReturn,
+      isInstance: true,
+      instanceClass: originalClass,
+    );
     functionNode.body = createPointcutCallFromOriginal(
       originalLibrary,
       aopItemInfo,
