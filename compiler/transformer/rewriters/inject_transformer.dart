@@ -31,14 +31,17 @@ class AopInjectImplTransformer extends Transformer {
   AopInjectImplTransformer(
     this._aopItemInfoList,
     this._libraryMap,
-    this._uriToSource,
-  );
+    this._uriToSource, {
+    Map<String, Library>? lookupLibraryMap,
+  }) : _lookupLibraryMap = lookupLibraryMap ?? _libraryMap;
 
   late final List<AopItemInfo> _aopItemInfoList;
   late final Map<String, Library> _libraryMap;
+  final Map<String, Library> _lookupLibraryMap;
   late final Map<Uri, Source> _uriToSource;
   final Set<Variable> _mockedVariableDeclaration = <Variable>{};
-  final Map<String, Variable> _originalVariableDeclaration = <String, Variable>{};
+  final Map<String, Variable> _originalVariableDeclaration =
+      <String, Variable>{};
   // A2 (#15): same-inject-point items folded by [mergeTransform]. Keyed by the
   // SURVIVING item; the value lists its merged siblings (newest-first, matching
   // the previous front-insertion order). onPrepareTransform clones each
@@ -283,11 +286,15 @@ class AopInjectImplTransformer extends Transformer {
     final Library? aopAnnoLibrary = _libraryMap[aopItemInfo.importUri];
     final String clsName = aopItemInfo.clsName;
     if (aopAnnoLibrary == null) {
-      // A missing target library is not fatal: skip just this item.
-      AopUtils.diagnostics?.warning(
-        aopItemInfo,
-        'inject target library not found; skipping.',
-      );
+      // The target may belong to an earlier modular delta. That is expected:
+      // only the current delta may be rewritten. Warn only when the target is
+      // absent from the complete component as well.
+      if (!_lookupLibraryMap.containsKey(aopItemInfo.importUri)) {
+        AopUtils.diagnostics?.warning(
+          aopItemInfo,
+          'inject target library not found; skipping.',
+        );
+      }
       return;
     }
     // Transform class static methods and instance methods.

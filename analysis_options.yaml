@@ -16,3 +16,4 @@ analyzer:
     - compiler/pkg/*/bin/**
     - compiler/pkg/*/tool/**
     - compiler/pkg/*/web/**
+    - build/**

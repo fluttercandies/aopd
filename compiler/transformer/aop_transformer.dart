@@ -59,6 +59,7 @@ class AopWrapperTransformer {
   void transform(
     Component program, {
     CoreTypes? coreTypes,
+    Iterable<Library>? librariesToTransform,
     void Function(String msg)? logger,
   }) {
     ///   * [transform] must run AFTER constant evaluation.
@@ -70,7 +71,12 @@ class AopWrapperTransformer {
     // the build continue (degrade but loud).
     AopUtils.beginProceedClosurePass();
     try {
-      transformAspects(program, coreTypes: coreTypes, logger: logger);
+      transformAspects(
+        program,
+        coreTypes: coreTypes,
+        librariesToTransform: librariesToTransform,
+        logger: logger,
+      );
     } catch (e, st) {
       logger?.call(
         '[AOPD] ERROR: AOP transform aborted; build continues '
@@ -89,6 +95,7 @@ class AopWrapperTransformer {
   void transformAspects(
     Component program, {
     CoreTypes? coreTypes,
+    Iterable<Library>? librariesToTransform,
     void Function(String msg)? logger,
   }) {
     AopUtils.diagnostics = AopDiagnosticReporter(logger);
@@ -118,6 +125,13 @@ class AopWrapperTransformer {
     }
     program.libraries.forEach(_checkIfCompleteLibraryReference);
     final List<Library> libraries = program.libraries;
+    // The SDK passes the libraries belonging to the current modular delta.
+    // Scan the full component for aspect declarations and symbol resolution,
+    // but only rewrite this delta. Rewriting all component libraries on every
+    // pass double-weaves previously compiled targets; removing annotations to
+    // hide that problem makes later deltas unable to weave new @Call sites.
+    final List<Library> transformLibraries =
+        librariesToTransform?.toList(growable: false) ?? libraries;
 
     if (libraries.isEmpty) {
       return;
@@ -202,6 +216,10 @@ class AopWrapperTransformer {
         }
       }
     }
+    final Map<String, Library> transformLibraryMap = <String, Library>{
+      for (final Library library in transformLibraries)
+        library.importUri.toString(): library,
+    };
     // #33: fall back to CoreTypes for the SDK helpers when they are not in
     // program.libraries (e.g. --no-link-platform compiles, where dart:core is
     // loaded as a separate platform component). CoreTypes always resolves the
@@ -272,8 +290,8 @@ class AopWrapperTransformer {
         final AopCallImplTransformer aopCallImplTransformer =
             AopCallImplTransformer(callInfoList, libraryMap, concatUriToSource);
 
-        for (int i = 0; i < libraries.length; i++) {
-          final Library library = libraries[i];
+        for (int i = 0; i < transformLibraries.length; i++) {
+          final Library library = transformLibraries[i];
           try {
             aopCallImplTransformer.visitLibrary(library);
           } catch (e, st) {
@@ -295,8 +313,8 @@ class AopWrapperTransformer {
       try {
         final AopAddImplTransformer aopAddImplTransformer =
             AopAddImplTransformer(addInfoList, concatUriToSource);
-        for (int i = 0; i < libraries.length; i++) {
-          final Library library = libraries[i];
+        for (int i = 0; i < transformLibraries.length; i++) {
+          final Library library = transformLibraries[i];
           try {
             aopAddImplTransformer.visitLibrary(library);
           } catch (e, st) {
@@ -319,8 +337,9 @@ class AopWrapperTransformer {
       try {
         AopExecuteImplTransformer(
           executeInfoList,
-          libraryMap,
+          transformLibraryMap,
           concatUriToSource,
+          lookupLibraryMap: libraryMap,
         ).aopTransform();
       } catch (e, st) {
         AopUtils.diagnostics?.error(
@@ -334,8 +353,9 @@ class AopWrapperTransformer {
       try {
         AopInjectImplTransformer(
           injectInfoList,
-          libraryMap,
+          transformLibraryMap,
           concatUriToSource,
+          lookupLibraryMap: libraryMap,
         ).aopTransform();
       } catch (e, st) {
         AopUtils.diagnostics?.error(
@@ -351,8 +371,8 @@ class AopWrapperTransformer {
         final AopFieldGetImplTransformer aopFieldGetImplTransformer =
             AopFieldGetImplTransformer(fieldGetInfoList, concatUriToSource);
 
-        for (int i = 0; i < libraries.length; i++) {
-          final Library library = libraries[i];
+        for (int i = 0; i < transformLibraries.length; i++) {
+          final Library library = transformLibraries[i];
           try {
             aopFieldGetImplTransformer.visitLibrary(library);
           } catch (e, st) {
@@ -569,8 +589,6 @@ class AopWrapperTransformer {
             }
           }
 
-          member.annotations.remove(annotation);
-
           // Crash-safety: validate regex patterns up front so an invalid
           // pattern is skipped with a diagnostic, never thrown as a
           // FormatException mid-transform.
@@ -706,8 +724,6 @@ class AopWrapperTransformer {
             isStatic = (positional[3] as BoolLiteral).value;
           }
         }
-
-        member.annotations.remove(annotation);
 
         return AopItemInfo.tryCreate(
           importUri: importUri,

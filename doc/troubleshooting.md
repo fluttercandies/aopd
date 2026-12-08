@@ -9,15 +9,28 @@ AOPD diagnostics are printed with an `[AOPD]` prefix by the frontend server.
 ### Aspect Library Is Not Reachable
 
 AOPD only weaves libraries that enter the kernel component. Import the aspect
-library from reachable app code. A common pattern is a barrel file such as:
+library from reachable app code. Do not rely on an unused export-only barrel:
+resident and multi-entry compilation can compile a target before any exported
+aspect name is resolved. Give the barrel a live registry such as:
 
 ```dart
 // lib/aop/aspects/aspects.dart
-export 'analytics_aspect.dart';
-export 'coverage_aspect.dart';
+import 'analytics_aspect.dart';
+import 'coverage_aspect.dart';
+
+const List<Type> linkedAspectTypes = <Type>[
+  AnalyticsAspect,
+  CoverageAspect,
+];
+
+void ensureAspectsLinked() {
+  if (linkedAspectTypes.isEmpty) throw StateError('No aspects registered.');
+}
 ```
 
-Then import the barrel from the app entrypoint.
+Import the barrel and call `ensureAspectsLinked()` from every app or test
+entrypoint that can compile the target libraries. Run `flutter clean` after
+changing the registry.
 
 ### App Is Using The Stock Frontend Server
 
@@ -109,15 +122,26 @@ AOPD 诊断信息由 frontend server 打印，并带有 `[AOPD]` 前缀。
 ### Aspect Library 不可达
 
 AOPD 只会织入进入 kernel component 的 library。请从 app 可达代码 import aspect
-library。常见做法是使用 barrel 文件：
+library。不要只依赖未使用、仅包含 export 的 barrel；在 resident 或多入口编译中，
+target 可能会在任何导出的 aspect 名称被解析前就完成编译。请为 barrel 添加实际使用的注册表：
 
 ```dart
 // lib/aop/aspects/aspects.dart
-export 'analytics_aspect.dart';
-export 'coverage_aspect.dart';
+import 'analytics_aspect.dart';
+import 'coverage_aspect.dart';
+
+const List<Type> linkedAspectTypes = <Type>[
+  AnalyticsAspect,
+  CoverageAspect,
+];
+
+void ensureAspectsLinked() {
+  if (linkedAspectTypes.isEmpty) throw StateError('No aspects registered.');
+}
 ```
 
-然后从 app 入口 import 这个 barrel。
+从每个可能编译 target library 的 app/test 入口 import 该 barrel，并调用
+`ensureAspectsLinked()`。修改注册表后执行 `flutter clean`。
 
 ### App 仍在使用 Stock Frontend Server
 

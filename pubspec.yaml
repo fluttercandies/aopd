@@ -1,6 +1,6 @@
 name: aopd
 description: A Flutter/Dart AOP and compiler-extension framework with app-local frontend-server snapshots and SDK-mirror-friendly compiler integration.
-version: 0.3.0
+version: 0.3.1
 repository: https://github.com/fluttercandies/aopd
 issue_tracker: https://github.com/fluttercandies/aopd/issues
 topics:
