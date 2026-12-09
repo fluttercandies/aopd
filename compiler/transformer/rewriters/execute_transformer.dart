@@ -460,17 +460,14 @@ class AopExecuteImplTransformer extends Transformer {
     Expression? proceedClosure,
   }) {
     AopUtils.insertLibraryDependency(library, aopItemInfo.adviceLibrary);
-    final Arguments redirectArguments = Arguments.empty();
-
     final Map<String, String> sourceInfo = AopUtils.calcSourceInfo(
       _uriToSource,
       library,
       0,
     );
     sourceInfo.putIfAbsent('procedure', () => member.toString());
-    AopUtils.concatArgumentsForAopMethod(
+    final Arguments redirectArguments = AopUtils.argumentsForAopMethod(
       sourceInfo,
-      redirectArguments,
       stubKey,
       targetExpression,
       member,
@@ -487,7 +484,7 @@ class AopExecuteImplTransformer extends Transformer {
       final ConstructorInvocation redirectConstructorInvocation =
           ConstructorInvocation.byReference(
             aopItemMemberCls.constructors.first.reference,
-            Arguments(<Expression>[]),
+            Arguments.empty(),
           );
       callExpression = InstanceInvocation(
         InstanceAccessKind.Instance,

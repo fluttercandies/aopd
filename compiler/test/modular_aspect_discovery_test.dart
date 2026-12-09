@@ -65,11 +65,13 @@ void main() {
   advice.annotations = <Expression>[
     ConstructorInvocation(
       callConstructor,
-      Arguments(<Expression>[
-        StringLiteral('package:t/target.dart'),
-        StringLiteral('Target'),
-        StringLiteral('+run'),
-      ]),
+      Arguments(
+        ExpressionList(
+          StringLiteral('package:t/target.dart'),
+          StringLiteral('Target'),
+          StringLiteral('+run'),
+        ),
+      ),
     ),
   ];
   adviceClass.addProcedure(advice);

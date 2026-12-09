@@ -2,8 +2,10 @@
 // Use of this source code is governed by the MIT license in the LICENSE file.
 
 import 'dart:convert';
+
 import 'package:kernel/ast.dart';
 import 'package:kernel/clone.dart';
+
 import '../aop_diagnostic_reporter.dart';
 import 'aop_item_info.dart';
 import 'aop_mode.dart';
@@ -518,9 +520,8 @@ class AopUtils {
     return null;
   }
 
-  static void concatArgumentsForAopMethod(
+  static Arguments argumentsForAopMethod(
     Map<String, String> sourceInfo,
-    Arguments redirectArguments,
     String stubKey,
     Expression targetExpression,
     Member member,
@@ -530,7 +531,7 @@ class AopUtils {
     Expression? proceedClosure,
   }) {
     // Build the PointCut constructor payload consumed by call/execute advice.
-    final Arguments pointCutConstructorArguments = Arguments.empty();
+    final List<Expression> pointCutPositional = <Expression>[];
     final List<MapLiteralEntry> sourceInfos = <MapLiteralEntry>[];
 
     sourceInfo.forEach((String key, String value) {
@@ -539,17 +540,15 @@ class AopUtils {
       );
     });
 
-    pointCutConstructorArguments.positional.add(MapLiteral(sourceInfos));
-    pointCutConstructorArguments.positional.add(targetExpression);
+    pointCutPositional.add(MapLiteral(sourceInfos));
+    pointCutPositional.add(targetExpression);
     String? memberName = member.name.text;
     if (member is Constructor) {
       memberName = AopUtils.nameForConstructor(member);
     }
-    pointCutConstructorArguments.positional.add(StringLiteral(memberName));
-    pointCutConstructorArguments.positional.add(StringLiteral(stubKey));
-    pointCutConstructorArguments.positional.add(
-      ListLiteral(invocationArguments.positional),
-    );
+    pointCutPositional.add(StringLiteral(memberName));
+    pointCutPositional.add(StringLiteral(stubKey));
+    pointCutPositional.add(ListLiteral(invocationArguments.positional));
     final List<MapLiteralEntry> entries = <MapLiteralEntry>[];
     for (NamedExpression namedExpression in invocationArguments.named) {
       entries.add(
@@ -559,7 +558,7 @@ class AopUtils {
         ),
       );
     }
-    pointCutConstructorArguments.positional.add(MapLiteral(entries));
+    pointCutPositional.add(MapLiteral(entries));
 
     Class? clz;
     // The member/annotation snapshot is built via `this.field`. That is only
@@ -627,9 +626,9 @@ class AopUtils {
       }
 
       if (member is Procedure && member.isStatic) {
-        pointCutConstructorArguments.positional.add(NullLiteral());
+        pointCutPositional.add(NullLiteral());
       } else {
-        pointCutConstructorArguments.positional.add(MapLiteral(filedsMap));
+        pointCutPositional.add(MapLiteral(filedsMap));
       }
 
       //Get annotations of caller
@@ -681,26 +680,30 @@ class AopUtils {
         }
       }
 
-      pointCutConstructorArguments.positional.add(MapLiteral(annotationMap));
+      pointCutPositional.add(MapLiteral(annotationMap));
     } else {
-      pointCutConstructorArguments.positional.add(NullLiteral());
-      pointCutConstructorArguments.positional.add(NullLiteral());
+      pointCutPositional.add(NullLiteral());
+      pointCutPositional.add(NullLiteral());
     }
 
     // M5.4: when a decentralized proceed closure is supplied, attach it as the
     // `proceedClosure` named argument so PointCut.proceed() can call the
     // original directly -- no central stubKey-dispatch branch is generated.
-    if (proceedClosure != null) {
-      pointCutConstructorArguments.named.add(
-        NamedExpression('proceedClosure', proceedClosure),
-      );
-    }
+    final NamedExpressionList pointCutNamed = proceedClosure == null
+        ? NamedExpressionList.empty
+        : NamedExpressionList(
+            NamedExpression('proceedClosure', proceedClosure),
+          );
+    final Arguments pointCutConstructorArguments = Arguments(
+      ExpressionList.from(pointCutPositional),
+      named: pointCutNamed,
+    );
     final ConstructorInvocation pointCutConstructorInvocation =
         ConstructorInvocation(
           pointCutConstructor,
           pointCutConstructorArguments,
         );
-    redirectArguments.positional.add(pointCutConstructorInvocation);
+    return Arguments(ExpressionList(pointCutConstructorInvocation));
   }
 
   static Arguments concatArguments4PointcutStubCall(
@@ -715,7 +718,7 @@ class AopUtils {
     // [pointCutParam], so reads go through `pointCutParam` instead of `this`.
     Expression pointCutReceiver() =>
         pointCutParam != null ? VariableGet(pointCutParam) : ThisExpression();
-    final Arguments arguments = Arguments.empty();
+    final List<Expression> positional = <Expression>[];
     int i = 0;
 
     final Field positionalParamsField = pointCutPositionalParamsField;
@@ -723,8 +726,7 @@ class AopUtils {
 
     for (PositionalParameter variableDeclaration
         in member.function!.positionalParameters) {
-      final Arguments getArguments = Arguments.empty();
-      getArguments.positional.add(IntLiteral(i));
+      final Arguments getArguments = Arguments(ExpressionList(IntLiteral(i)));
 
       final DynamicInvocation methodInvocation = DynamicInvocation(
         DynamicAccessKind.Dynamic,
@@ -743,15 +745,16 @@ class AopUtils {
         methodInvocation,
         deepCopyASTNode(variableDeclaration.type, ignoreGenerics: true),
       );
-      arguments.positional.add(asExpression);
+      positional.add(asExpression);
       i++;
     }
     final List<NamedExpression> namedEntries = <NamedExpression>[];
 
     for (NamedParameter variableDeclaration
         in member.function!.namedParameters) {
-      final Arguments getArguments = Arguments.empty();
-      getArguments.positional.add(StringLiteral(variableDeclaration.parameterName));
+      final Arguments getArguments = Arguments(
+        ExpressionList(StringLiteral(variableDeclaration.parameterName)),
+      );
 
       final DynamicInvocation methodInvocation = DynamicInvocation(
         DynamicAccessKind.Dynamic,
@@ -774,11 +777,10 @@ class AopUtils {
         NamedExpression(variableDeclaration.parameterName, asExpression),
       );
     }
-    if (namedEntries.isNotEmpty) {
-      arguments.named.addAll(namedEntries);
-    }
-
-    return arguments;
+    return Arguments(
+      ExpressionList.from(positional),
+      named: NamedExpressionList.from(namedEntries),
+    );
   }
 
   /// M5.4: build a decentralized `proceedClosure` `(PointCut pc) { ... }`.
@@ -829,14 +831,12 @@ class AopUtils {
     required bool shouldReturn,
     required int closureFileOffset,
     required Library hostLibrary,
-    required Expression Function(
-      Variable pcParam,
-      Arguments stubArgs,
-    )
+    required Expression Function(Variable pcParam, Arguments stubArgs)
     buildInvocation,
   }) {
     final Class pointCutClass = pointCutProceedProcedure!.parent as Class;
     final PositionalParameter pcParam = PositionalParameter(
+      parameterName: '#pc',
       type: InterfaceType(pointCutClass, Nullability.nonNullable),
     );
     final Arguments stubArgs = concatArguments4PointcutStubCall(
@@ -854,7 +854,7 @@ class AopUtils {
     ]);
     final FunctionNode functionNode = FunctionNode(
       body,
-      positionalParameters: <PositionalParameter>[pcParam],
+      positionalParameters: PositionalParameterList(pcParam),
       returnType: const DynamicType(),
     );
 
@@ -902,10 +902,7 @@ class AopUtils {
   }
 
   /// Read `(pc.target as [castClass])` for instance-mode proceed closures.
-  static Expression pointCutTargetCast(
-    Variable pcParam,
-    Class castClass,
-  ) {
+  static Expression pointCutTargetCast(Variable pcParam, Class castClass) {
     final Field targetField = pointCutTargetField;
     return AsExpression(
       InstanceGet(
@@ -1097,23 +1094,18 @@ class AopUtils {
   /// the SAME [cloner] remaps its `VariableGet`/`VariableSet` to the fresh
   /// declarations. This is what stops a single parameter node from being parented
   /// under two functions at once (the original method AND its stub).
-  static List<PositionalParameter> clonePositionalParams(
+  static PositionalParameterList clonePositionalParams(
     CloneVisitorNotMembers cloner,
     List<PositionalParameter> params,
   ) {
-    return <PositionalParameter>[
-      for (final PositionalParameter p in params)
-        cloner.clone(p),
-    ];
+    return PositionalParameterList.mapped(params, cloner.clone);
   }
 
-  static List<NamedParameter> cloneNamedParams(
+  static NamedParameterList cloneNamedParams(
     CloneVisitorNotMembers cloner,
     List<NamedParameter> params,
   ) {
-    return <NamedParameter>[
-      for (final NamedParameter p in params) cloner.clone(p),
-    ];
+    return NamedParameterList.mapped(params, cloner.clone);
   }
 
   /// Builds a self-contained [FunctionNode] for an execute stub: fresh
@@ -1127,11 +1119,11 @@ class AopUtils {
     required bool shouldReturn,
   }) {
     final CloneVisitorNotMembers cloner = erasingCloner(fn);
-    final List<PositionalParameter> positional = clonePositionalParams(
+    final PositionalParameterList positional = clonePositionalParams(
       cloner,
       fn.positionalParameters,
     );
-    final List<NamedParameter> named = cloneNamedParams(
+    final NamedParameterList named = cloneNamedParams(
       cloner,
       fn.namedParameters,
     );
@@ -1245,6 +1237,7 @@ class AopUtils {
     }
     if (node is PositionalParameter) {
       final PositionalParameter copy = PositionalParameter(
+        parameterName: node.parameterName,
         type: deepCopyASTNode(node.type),
         defaultValue: node.defaultValue,
       );
@@ -1273,11 +1266,15 @@ class AopUtils {
     }
     if (node is FunctionType) {
       return FunctionType(
-        deepCopyASTNodes(node.positionalParameters),
+        DartTypeList.from(deepCopyASTNodes(node.positionalParameters)),
         deepCopyASTNode(node.returnType, isReturnType: true),
         node.nullability,
-        namedParameters: deepCopyASTNodes(node.namedParameters),
-        typeParameters: deepCopyASTNodes(node.typeParameters),
+        namedParameters: NamedDartTypeList.from(
+          deepCopyASTNodes(node.namedParameters),
+        ),
+        typeParameters: StructuralParameterList.from(
+          deepCopyASTNodes(node.typeParameters),
+        ),
         requiredParameterCount: node.requiredParameterCount,
       );
     }
@@ -1285,7 +1282,9 @@ class AopUtils {
       return TypedefType(
         node.typedefNode,
         node.nullability,
-        deepCopyASTNodes(node.typeArguments, ignoreGeneric: ignoreGenerics),
+        DartTypeList.from(
+          deepCopyASTNodes(node.typeArguments, ignoreGeneric: ignoreGenerics),
+        ),
       );
     }
     return node;
@@ -1335,7 +1334,10 @@ class AopUtils {
         ),
       );
     }
-    return Arguments(positional, named: named);
+    return Arguments(
+      ExpressionList.from(positional),
+      named: NamedExpressionList.from(named),
+    );
   }
 
   static String nameForConstructor(Constructor constructor) {
@@ -1366,26 +1368,33 @@ class AopUtils {
     Expression target, {
     Expression? proceedClosure,
   }) {
-    final Arguments arguments = Arguments.empty();
     final List<MapLiteralEntry> sourceInfos = <MapLiteralEntry>[];
     sourceInfo.forEach((String key, String value) {
       sourceInfos.add(
         MapLiteralEntry(StringLiteral(key), StringLiteral(value)),
       );
     });
-    arguments.positional.add(MapLiteral(sourceInfos)); // sourceInfos
-    arguments.positional.add(target); // target
-    arguments.positional.add(StringLiteral('')); // function
-    arguments.positional.add(StringLiteral('')); // stubKey
-    arguments.positional.add(NullLiteral()); // positionalParams
-    arguments.positional.add(NullLiteral()); // namedParams
-    arguments.positional.add(NullLiteral()); // members
-    arguments.positional.add(NullLiteral()); // annotations
+    final ExpressionList positional = ExpressionList(
+      MapLiteral(sourceInfos), // sourceInfos
+      target, // target
+      StringLiteral(''), // function
+      StringLiteral(''), // stubKey
+      NullLiteral(), // positionalParams
+      NullLiteral(), // namedParams
+      NullLiteral(), // members
+    );
+    final ExpressionList allPositional = ExpressionList.concat(
+      positional,
+      ExpressionList(NullLiteral()), // annotations
+    );
     // M5.4: fieldGet supplies a closure so proceed() can return the original
     // field value (previously proceed() returned null for fieldGet).
-    if (proceedClosure != null) {
-      arguments.named.add(NamedExpression('proceedClosure', proceedClosure));
-    }
+    final NamedExpressionList named = proceedClosure == null
+        ? NamedExpressionList.empty
+        : NamedExpressionList(
+            NamedExpression('proceedClosure', proceedClosure),
+          );
+    final Arguments arguments = Arguments(allPositional, named: named);
     return ConstructorInvocation(pointCutConstructor, arguments);
   }
 

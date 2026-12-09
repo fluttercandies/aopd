@@ -238,7 +238,11 @@ void main() {
       final Class cls = Class(name: clsName, fileUri: lib.fileUri);
       lib.addClass(cls);
       return ConstantExpression(
-        InstanceConstant(cls.reference, <DartType>[], <Reference, Constant>{}),
+        InstanceConstant(
+          cls.reference,
+          DartTypeList.empty,
+          <Reference, Constant>{},
+        ),
       );
     }
 
@@ -559,9 +563,9 @@ void main() {
       Constructor(
         FunctionNode(
           EmptyStatement(),
-          positionalParameters: <PositionalParameter>[
-            PositionalParameter(cosmeticName: 'x'),
-          ],
+          positionalParameters: PositionalParameterList(
+            PositionalParameter(parameterName: 'x'),
+          ),
           requiredParameterCount: 1,
         ),
         name: Name(''),

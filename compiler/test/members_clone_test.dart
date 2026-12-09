@@ -26,32 +26,43 @@ void main() {
   // --- PointCut runtime (constructor + proceed) ---
   final Uri pcFile = Uri.parse('file:///pointcut.dart');
   final Library pcLib = Library(
-      Uri.parse('package:aopd/src/annotations/pointcut.dart'),
-      fileUri: pcFile);
+    Uri.parse('package:aopd/src/annotations/pointcut.dart'),
+    fileUri: pcFile,
+  );
   final Class pcClass = Class(name: 'PointCut', fileUri: pcFile);
   pcLib.addClass(pcClass);
-  pcClass.addConstructor(Constructor(FunctionNode(EmptyStatement()),
-      name: Name(''), fileUri: pcFile));
+  pcClass.addConstructor(
+    Constructor(
+      FunctionNode(EmptyStatement()),
+      name: Name(''),
+      fileUri: pcFile,
+    ),
+  );
   AopUtils.pointCutProceedProcedure = Procedure(
-      Name('proceed'),
-      ProcedureKind.Method,
-      FunctionNode(Block(<Statement>[ReturnStatement(NullLiteral())])),
-      fileUri: pcFile);
+    Name('proceed'),
+    ProcedureKind.Method,
+    FunctionNode(Block(<Statement>[ReturnStatement(NullLiteral())])),
+    fileUri: pcFile,
+  );
   pcClass.addProcedure(AopUtils.pointCutProceedProcedure!);
 
   // --- Target class with a const field whose initializer is a
   //     ConstantExpression (the post-constant-eval shape, not a BasicLiteral) ---
   final Uri targetFile = Uri.parse('file:///target.dart');
-  final Library targetLib =
-      Library(Uri.parse('package:t/target.dart'), fileUri: targetFile);
+  final Library targetLib = Library(
+    Uri.parse('package:t/target.dart'),
+    fileUri: targetFile,
+  );
   final Class cls = Class(name: 'C', fileUri: targetFile);
   targetLib.addClass(cls);
   final ConstantExpression constInit = ConstantExpression(IntConstant(7));
-  final Field constField = Field.immutable(Name('answer'),
-      type: const DynamicType(),
-      initializer: constInit,
-      isConst: true,
-      fileUri: targetFile);
+  final Field constField = Field.immutable(
+    Name('answer'),
+    type: const DynamicType(),
+    initializer: constInit,
+    isConst: true,
+    fileUri: targetFile,
+  );
   cls.addField(constField);
   final Procedure member = Procedure(
     Name('m'),
@@ -61,10 +72,8 @@ void main() {
   );
   cls.addProcedure(member);
 
-  final Arguments redirectArguments = Arguments.empty();
-  AopUtils.concatArgumentsForAopMethod(
+  final Arguments redirectArguments = AopUtils.argumentsForAopMethod(
     <String, String>{},
-    redirectArguments,
     'aop_stub_0',
     ThisExpression(),
     member,
@@ -78,16 +87,24 @@ void main() {
       e.accept(collector);
     }
 
-    check(constField.initializer == constInit,
-        'the original Field still owns its initializer node');
-    check(!collector.seen.contains(constInit),
-        'the ORIGINAL initializer node is not reused in the members map (cloned)');
-    final bool clonePresent = collector.seen.any((Expression e) =>
-        e is ConstantExpression &&
-        e.constant is IntConstant &&
-        (e.constant as IntConstant).value == 7);
-    check(clonePresent,
-        'a CLONE of the const value (IntConstant 7) is present in the members map');
+    check(
+      constField.initializer == constInit,
+      'the original Field still owns its initializer node',
+    );
+    check(
+      !collector.seen.contains(constInit),
+      'the ORIGINAL initializer node is not reused in the members map (cloned)',
+    );
+    final bool clonePresent = collector.seen.any(
+      (Expression e) =>
+          e is ConstantExpression &&
+          e.constant is IntConstant &&
+          (e.constant as IntConstant).value == 7,
+    );
+    check(
+      clonePresent,
+      'a CLONE of the const value (IntConstant 7) is present in the members map',
+    );
   });
 
   finish();

@@ -57,7 +57,7 @@ class ToStringVisitor extends RecursiveVisitor {
           SuperMethodInvocation(
             ThisExpression(),
             node.name,
-            Arguments(<Expression>[]),
+            Arguments.empty(),
             node,
           ),
         ),

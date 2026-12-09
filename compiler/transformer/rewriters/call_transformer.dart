@@ -257,7 +257,6 @@ class AopCallImplTransformer extends Transformer {
     AopUtils.kPrimaryKeyAopMethod++;
 
     // Build the PointCut arguments that will be passed to the advice method.
-    final Arguments redirectArguments = Arguments.empty();
     final Map<String, String> sourceInfo = AopUtils.calcSourceInfo(
       _uriToSource,
       _curLibrary,
@@ -268,9 +267,8 @@ class AopCallImplTransformer extends Transformer {
       procedure,
       staticInvocation.fileOffset,
     );
-    AopUtils.concatArgumentsForAopMethod(
+    final Arguments redirectArguments = AopUtils.argumentsForAopMethod(
       sourceInfo,
-      redirectArguments,
       stubKey,
       StringLiteral(procedureLibrary.importUri.toString()),
       procedure,
@@ -312,7 +310,6 @@ class AopCallImplTransformer extends Transformer {
     AopUtils.kPrimaryKeyAopMethod++;
 
     // Build the PointCut arguments that will be passed to the advice method.
-    final Arguments redirectArguments = Arguments.empty();
     final Map<String, String> sourceInfo = AopUtils.calcSourceInfo(
       _uriToSource,
       _curLibrary,
@@ -324,9 +321,8 @@ class AopCallImplTransformer extends Transformer {
       constructor,
       constructorInvocation.fileOffset,
     );
-    AopUtils.concatArgumentsForAopMethod(
+    final Arguments redirectArguments = AopUtils.argumentsForAopMethod(
       sourceInfo,
-      redirectArguments,
       stubKey,
       StringLiteral(procedureClass.name),
       constructor,
@@ -369,7 +365,6 @@ class AopCallImplTransformer extends Transformer {
     AopUtils.kPrimaryKeyAopMethod++;
 
     // Build the PointCut arguments that will be passed to the advice method.
-    final Arguments redirectArguments = Arguments.empty();
     final Map<String, String> sourceInfo = AopUtils.calcSourceInfo(
       _uriToSource,
       _curLibrary,
@@ -382,9 +377,8 @@ class AopCallImplTransformer extends Transformer {
       procedure,
       staticInvocation.fileOffset,
     );
-    AopUtils.concatArgumentsForAopMethod(
+    final Arguments redirectArguments = AopUtils.argumentsForAopMethod(
       sourceInfo,
-      redirectArguments,
       stubKey,
       StringLiteral(procedureClass.name),
       procedure,
@@ -502,7 +496,6 @@ class AopCallImplTransformer extends Transformer {
     AopUtils.kPrimaryKeyAopMethod++;
 
     // Build the PointCut arguments that will be passed to the advice method.
-    final Arguments redirectArguments = Arguments.empty();
     final Map<String, String> sourceInfo = AopUtils.calcSourceInfo(
       _uriToSource,
       _curLibrary,
@@ -520,9 +513,8 @@ class AopCallImplTransformer extends Transformer {
       instanceInvocation.fileOffset,
     );
 
-    AopUtils.concatArgumentsForAopMethod(
+    final Arguments redirectArguments = AopUtils.argumentsForAopMethod(
       sourceInfo,
-      redirectArguments,
       stubKey,
       instanceInvocation.receiver,
       methodProcedure,
@@ -537,7 +529,7 @@ class AopCallImplTransformer extends Transformer {
     final ConstructorInvocation redirectConstructorInvocation =
         ConstructorInvocation.byReference(
           cls.constructors.first.reference,
-          Arguments(<Expression>[]),
+          Arguments.empty(),
         );
     final InstanceInvocation methodInvocationNew = InstanceInvocation(
       InstanceAccessKind.Instance,

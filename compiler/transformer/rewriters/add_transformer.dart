@@ -3,6 +3,7 @@
 
 import 'package:kernel/ast.dart';
 import 'package:kernel/clone.dart';
+
 import 'aop_item_info.dart';
 import 'aop_transform_utils.dart';
 
@@ -66,7 +67,6 @@ class AopAddImplTransformer extends RecursiveVisitor {
 
     AopUtils.insertLibraryDependency(_curLibrary!, aopItemInfo.adviceLibrary);
 
-    final Arguments redirectArguments = Arguments.empty();
     final Map<String, String> sourceInfo = AopUtils.calcSourceInfo(
       _uriToSource,
       _curLibrary!,
@@ -83,11 +83,12 @@ class AopAddImplTransformer extends RecursiveVisitor {
     final CloneVisitorNotMembers paramCloner = AopUtils.erasingCloner(
       originFunctionNode,
     );
-    final List<PositionalParameter> positionalParameters = AopUtils.clonePositionalParams(
-      paramCloner,
-      originFunctionNode.positionalParameters,
-    );
-    final List<NamedParameter> namedParameters = AopUtils.cloneNamedParams(
+    final PositionalParameterList positionalParameters =
+        AopUtils.clonePositionalParams(
+          paramCloner,
+          originFunctionNode.positionalParameters,
+        );
+    final NamedParameterList namedParameters = AopUtils.cloneNamedParams(
       paramCloner,
       originFunctionNode.namedParameters,
     );
@@ -97,22 +98,24 @@ class AopAddImplTransformer extends RecursiveVisitor {
       namedParameters,
     );
 
-    final Arguments pointCutConstructorArguments = Arguments.empty();
     final List<MapLiteralEntry> sourceInfos = <MapLiteralEntry>[];
     sourceInfo.forEach((String key, String value) {
       sourceInfos.add(
         MapLiteralEntry(StringLiteral(key), StringLiteral(value)),
       );
     });
-    pointCutConstructorArguments.positional.add(MapLiteral(sourceInfos));
-    pointCutConstructorArguments.positional.add(NullLiteral());
-    pointCutConstructorArguments.positional.add(NullLiteral());
-
-    pointCutConstructorArguments.positional.add(NullLiteral());
-    pointCutConstructorArguments.positional.add(NullLiteral());
-    pointCutConstructorArguments.positional.add(NullLiteral());
-    pointCutConstructorArguments.positional.add(NullLiteral());
-    pointCutConstructorArguments.positional.add(NullLiteral());
+    final Arguments pointCutConstructorArguments = Arguments(
+      ExpressionList.from(<Expression>[
+        MapLiteral(sourceInfos),
+        NullLiteral(),
+        NullLiteral(),
+        NullLiteral(),
+        NullLiteral(),
+        NullLiteral(),
+        NullLiteral(),
+        NullLiteral(),
+      ]),
+    );
 
     final Class pointCutProceedProcedureCls =
         AopUtils.pointCutProceedProcedure!.parent as Class;
@@ -122,16 +125,19 @@ class AopAddImplTransformer extends RecursiveVisitor {
           pointCutConstructorArguments,
         );
 
-    redirectArguments.positional.add(pointCutConstructorInvocation);
-
+    final List<Expression> redirectPositional = <Expression>[
+      pointCutConstructorInvocation,
+    ];
     if (originArguments.positional.length > 1) {
       for (int i = 1; i < originArguments.positional.length; i++) {
         final Expression expression = originArguments.positional[i];
-        redirectArguments.positional.add(expression);
+        redirectPositional.add(expression);
       }
     }
-
-    redirectArguments.named.addAll(originArguments.named);
+    final Arguments redirectArguments = Arguments(
+      ExpressionList.from(redirectPositional),
+      named: NamedExpressionList.from(originArguments.named),
+    );
 
     // pointCutConstructorInvocation.arguments.positional
     final Procedure advice = aopItemInfo.requiredAdviceProcedure;
@@ -139,7 +145,7 @@ class AopAddImplTransformer extends RecursiveVisitor {
     final ConstructorInvocation redirectConstructorInvocation =
         ConstructorInvocation.byReference(
           cls.constructors.first.reference,
-          Arguments(<Expression>[]),
+          Arguments.empty(),
         );
     final InstanceInvocation methodInvocationNew = InstanceInvocation(
       InstanceAccessKind.Instance,

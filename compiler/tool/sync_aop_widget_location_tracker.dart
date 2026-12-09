@@ -86,6 +86,11 @@ void _validateModernAopdTracker(String source) {
     "r'\$creationLocationAopd_0dea112b090073317d4'",
     "r'aopLocation'",
     'NamedParameter',
+    'NamedParameterList.generate',
+    'NamedExpressionList.generate',
+    'NamedExpressionList.from(arguments)',
+    'ExpressionList.empty',
+    'DartTypeList.empty',
     'parameter.parameterName',
     'defaultValue: new NullLiteral()',
   ];
@@ -101,6 +106,14 @@ void _validateModernAopdTracker(String source) {
           .hasMatch(source)) {
     throw StateError(
       'Modern AOPD tracker still uses the pre-Dart-3.13 parameter model.',
+    );
+  }
+  if (source.contains('arguments.named.add(') ||
+      source.contains('function.namedParameters.add(') ||
+      source.contains('new Arguments(<Expression>[]') ||
+      source.contains('<DartType>[]')) {
+    throw StateError(
+      'Modern AOPD tracker still mutates or constructs pre-Dart-3.14 lists.',
     );
   }
 }
@@ -128,7 +141,8 @@ String _generateAopdTracker(String source) {
         "library kernel.transformations.track_widget_constructor_locations;\n\n"
         "import '../ast.dart';\n"
         "import '../target/changed_structure_notifier.dart';",
-    newText: "import 'package:kernel/ast.dart';\n"
+    newText:
+        "import 'package:kernel/ast.dart';\n"
         "import 'package:kernel/target/changed_structure_notifier.dart';",
     label: 'imports',
   );
@@ -151,12 +165,14 @@ String _generateAopdTracker(String source) {
 
   text = _replaceRequired(
     text,
-    oldText: '  ConstructorInvocation _constructLocation(\n'
+    oldText:
+        '  ConstructorInvocation _constructLocation(\n'
         '    Location location, {\n'
         '    required Class locationClass,\n'
         '    String? name,\n'
         '  }) {',
-    newText: '  ConstructorInvocation _constructLocation(\n'
+    newText:
+        '  ConstructorInvocation _constructLocation(\n'
         '    Location location, {\n'
         '    String? name,\n'
         '    String? ownerImportUri,\n'
@@ -166,8 +182,7 @@ String _generateAopdTracker(String source) {
 
   text = _replaceRequired(
     text,
-    oldText:
-        "      if (name != null) new NamedExpression('name', new StringLiteral(name))",
+    oldText: "      if (name != null) new NamedExpression('name', new StringLiteral(name))",
     newText:
         "      if (name != null) new NamedExpression('name', new StringLiteral(name)),\n"
         '      if (ownerImportUri != null)\n'
@@ -177,7 +192,8 @@ String _generateAopdTracker(String source) {
 
   text = _replaceRequired(
     text,
-    oldText: '    return _constructLocation(\n'
+    oldText:
+        '    return _constructLocation(\n'
         '      node.location!,\n'
         '      locationClass: locationClass,\n'
         '      name:\n'
@@ -185,7 +201,8 @@ String _generateAopdTracker(String source) {
         '          // For extension factory methods we use the name of the method.\n'
         '          (function.parent! as Procedure).name.text,\n'
         '    );',
-    newText: '    String? ownerImportUri;\n'
+    newText:
+        '    String? ownerImportUri;\n'
         '    if (constructedClass != null) {\n'
         '      ownerImportUri = constructedClass.enclosingLibrary.importUri.toString();\n'
         '    } else {\n'
@@ -229,7 +246,8 @@ String _generateAopdTracker(String source) {
 
   text = _replaceRequired(
     text,
-    oldText: "              } else if (class_.name == '_WidgetFactory') {\n"
+    oldText:
+        "              } else if (class_.name == '_WidgetFactory') {\n"
         '                _widgetFactoryClass = class_;\n',
     newText: '',
     label: 'remove stock widget factory lookup from AOPD location library',
