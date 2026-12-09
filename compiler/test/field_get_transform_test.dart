@@ -20,25 +20,35 @@ import '_harness.dart';
 void main() {
   // --- Target library: class Store { static channel; } ---
   final Uri targetFile = Uri.parse('file:///target.dart');
-  final Library targetLib =
-      Library(Uri.parse('package:t/target.dart'), fileUri: targetFile);
+  final Library targetLib = Library(
+    Uri.parse('package:t/target.dart'),
+    fileUri: targetFile,
+  );
   final Class store = Class(name: 'Store', fileUri: targetFile);
   targetLib.addClass(store);
-  final Field channel = Field.mutable(Name('channel'),
-      type: const DynamicType(), isStatic: true, fileUri: targetFile);
+  final Field channel = Field.mutable(
+    Name('channel'),
+    type: const DynamicType(),
+    isStatic: true,
+    fileUri: targetFile,
+  );
   store.addField(channel);
 
   // --- Aspect advice: static String advice(PointCut pc) ---
   final Uri aspectFile = Uri.parse('file:///aspect.dart');
-  final Library aspectLib =
-      Library(Uri.parse('package:t/aspect.dart'), fileUri: aspectFile);
+  final Library aspectLib = Library(
+    Uri.parse('package:t/aspect.dart'),
+    fileUri: aspectFile,
+  );
   final Procedure advice = Procedure(
     Name('advice'),
     ProcedureKind.Method,
-    FunctionNode(EmptyStatement(),
-        positionalParameters: <PositionalParameter>[
-          PositionalParameter(cosmeticName: 'pc'),
-        ]),
+    FunctionNode(
+      EmptyStatement(),
+      positionalParameters: PositionalParameterList(
+        PositionalParameter(parameterName: 'pc'),
+      ),
+    ),
     isStatic: true,
     fileUri: aspectFile,
   );
@@ -46,26 +56,37 @@ void main() {
 
   // --- Minimal PointCut class so buildMinimalPointCut works ---
   final Uri pcFile = Uri.parse('file:///pointcut.dart');
-  final Library pcLib =
-      Library(Uri.parse('package:aopd/src/annotations/pointcut.dart'),
-          fileUri: pcFile);
+  final Library pcLib = Library(
+    Uri.parse('package:aopd/src/annotations/pointcut.dart'),
+    fileUri: pcFile,
+  );
   final Class pointCutClass = Class(name: 'PointCut', fileUri: pcFile);
   pcLib.addClass(pointCutClass);
-  pointCutClass
-      .addConstructor(Constructor(FunctionNode(EmptyStatement()),
-          name: Name(''), fileUri: pcFile));
-  final Procedure proceed = Procedure(Name('proceed'), ProcedureKind.Method,
+  pointCutClass.addConstructor(
+    Constructor(
       FunctionNode(EmptyStatement()),
-      fileUri: pcFile);
+      name: Name(''),
+      fileUri: pcFile,
+    ),
+  );
+  final Procedure proceed = Procedure(
+    Name('proceed'),
+    ProcedureKind.Method,
+    FunctionNode(EmptyStatement()),
+    fileUri: pcFile,
+  );
   pointCutClass.addProcedure(proceed);
   AopUtils.pointCutProceedProcedure = proceed;
 
   // --- Reading library: read() => Store.channel; ---
   final Uri readFile = Uri.parse('file:///read.dart');
-  final Library readLib =
-      Library(Uri.parse('package:t/read.dart'), fileUri: readFile);
-  final ReturnStatement readReturn =
-      ReturnStatement(StaticGet(channel)..fileOffset = 0);
+  final Library readLib = Library(
+    Uri.parse('package:t/read.dart'),
+    fileUri: readFile,
+  );
+  final ReturnStatement readReturn = ReturnStatement(
+    StaticGet(channel)..fileOffset = 0,
+  );
   final Procedure reader = Procedure(
     Name('read'),
     ProcedureKind.Method,
@@ -76,8 +97,12 @@ void main() {
   readLib.addProcedure(reader);
 
   final Map<Uri, Source> uriToSource = <Uri, Source>{
-    readFile: Source(<int>[0], Uint8List.fromList(<int>[120]),
-        readLib.importUri, readLib.fileUri),
+    readFile: Source(
+      <int>[0],
+      Uint8List.fromList(<int>[120]),
+      readLib.importUri,
+      readLib.fileUri,
+    ),
   };
 
   final AopItemInfo info = AopItemInfo(
@@ -91,47 +116,69 @@ void main() {
   );
 
   group('static FieldGet is woven (M3.5 regression guard)', () {
-    AopFieldGetImplTransformer(<AopItemInfo>[info], uriToSource)
-        .visitLibrary(readLib);
+    AopFieldGetImplTransformer(<AopItemInfo>[
+      info,
+    ], uriToSource).visitLibrary(readLib);
 
-    final Expression result = (reader.function.body as ReturnStatement).expression!;
+    final Expression result =
+        (reader.function.body as ReturnStatement).expression!;
     check(result is StaticInvocation, 'read replaced by a StaticInvocation');
     if (result is StaticInvocation) {
       check(result.target == advice, 'invocation targets the advice');
-      check(result.arguments.positional.length == 1, 'advice gets one argument');
+      check(
+        result.arguments.positional.length == 1,
+        'advice gets one argument',
+      );
       final Expression arg = result.arguments.positional.first;
-      check(arg is ConstructorInvocation, 'argument is a real PointCut (not null)');
+      check(
+        arg is ConstructorInvocation,
+        'argument is a real PointCut (not null)',
+      );
       check(arg is! NullLiteral, 'argument is NOT a bare null (the old bug)');
       if (arg is ConstructorInvocation) {
         // M5.4: fieldGet now supplies a proceedClosure so proceed() can read
         // the original field value.
-        final Iterable<NamedExpression> closures = arg.arguments.named
-            .where((NamedExpression n) => n.name == 'proceedClosure');
-        check(closures.length == 1,
-            'PointCut carries a proceedClosure (M5.4)');
-        check(closures.isNotEmpty && closures.first.value is FunctionExpression,
-            'proceedClosure is a FunctionExpression reading the field');
+        final Iterable<NamedExpression> closures = arg.arguments.named.where(
+          (NamedExpression n) => n.name == 'proceedClosure',
+        );
+        check(closures.length == 1, 'PointCut carries a proceedClosure (M5.4)');
+        check(
+          closures.isNotEmpty && closures.first.value is FunctionExpression,
+          'proceedClosure is a FunctionExpression reading the field',
+        );
       }
     }
   });
 
   group('non-matching field is left unchanged', () {
     // A reader of a different field must not be rewritten.
-    final Field other = Field.mutable(Name('other'),
-        type: const DynamicType(), isStatic: true, fileUri: targetFile);
+    final Field other = Field.mutable(
+      Name('other'),
+      type: const DynamicType(),
+      isStatic: true,
+      fileUri: targetFile,
+    );
     store.addField(other);
-    final ReturnStatement otherReturn =
-        ReturnStatement(StaticGet(other)..fileOffset = 0);
-    final Procedure otherReader = Procedure(Name('readOther'),
-        ProcedureKind.Method, FunctionNode(otherReturn),
-        isStatic: true, fileUri: readFile);
+    final ReturnStatement otherReturn = ReturnStatement(
+      StaticGet(other)..fileOffset = 0,
+    );
+    final Procedure otherReader = Procedure(
+      Name('readOther'),
+      ProcedureKind.Method,
+      FunctionNode(otherReturn),
+      isStatic: true,
+      fileUri: readFile,
+    );
     readLib.addProcedure(otherReader);
 
-    AopFieldGetImplTransformer(<AopItemInfo>[info], uriToSource)
-        .visitLibrary(readLib);
+    AopFieldGetImplTransformer(<AopItemInfo>[
+      info,
+    ], uriToSource).visitLibrary(readLib);
 
-    check((otherReader.function.body as ReturnStatement).expression is StaticGet,
-        'unmatched field read stays a StaticGet');
+    check(
+      (otherReader.function.body as ReturnStatement).expression is StaticGet,
+      'unmatched field read stays a StaticGet',
+    );
   });
 
   finish();

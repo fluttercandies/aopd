@@ -5,7 +5,7 @@ homepage: https://github.com/fluttercandies/aopd
 publish_to: none
 
 environment:
-  sdk: ">=3.13.7 <3.14.0"
+  sdk: ">=3.14.2 <3.15.0"
 
 dev_dependencies:
   args: any
@@ -17,6 +17,7 @@ dependencies:
   _fe_analyzer_shared: any
   _js_interop_checks: any
   build_integration: any
+  cfg: any
   compiler: any
   dart2js_info: any
   dart2wasm: any
@@ -33,6 +34,8 @@ dependencies:
 
 dependency_overrides:
   package_config: 2.1.0
+  cfg:
+    path: pkg/cfg
   frontend_server:
     path: pkg/frontend_server
   _fe_analyzer_shared:

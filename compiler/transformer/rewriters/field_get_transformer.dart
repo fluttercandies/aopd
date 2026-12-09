@@ -142,6 +142,7 @@ class AopFieldGetImplTransformer extends Transformer {
       final Class pointCutClass =
           AopUtils.pointCutProceedProcedure!.parent as Class;
       final PositionalParameter pcParam = PositionalParameter(
+        parameterName: '#pc',
         type: InterfaceType(pointCutClass, Nullability.nonNullable),
       );
       final Expression read = isStatic
@@ -156,21 +157,22 @@ class AopFieldGetImplTransformer extends Transformer {
       proceedClosure = FunctionExpression(
         FunctionNode(
           Block(<Statement>[ReturnStatement(read)]),
-          positionalParameters: <PositionalParameter>[pcParam],
+          positionalParameters: PositionalParameterList(pcParam),
           returnType: const DynamicType(),
         ),
       );
       AopUtils.setMissingFileOffsets(proceedClosure, fileOffset);
     }
 
-    final Arguments redirectArguments = Arguments.empty()
-      ..positional.add(
+    final Arguments redirectArguments = Arguments(
+      ExpressionList(
         AopUtils.buildMinimalPointCut(
           sourceInfo,
           target,
           proceedClosure: proceedClosure,
         ),
-      );
+      ),
+    );
     final StaticInvocation invocation = StaticInvocation(
       aopItemInfo.requiredAdviceProcedure,
       redirectArguments,

@@ -25,22 +25,30 @@ void main() {
     final Class base = Class(name: 'Base', fileUri: file);
     lib.addClass(base);
     final Class derived = Class(
-        name: 'Derived', fileUri: file, supertype: base.asThisSupertype);
+      name: 'Derived',
+      fileUri: file,
+      supertype: base.asThisSupertype,
+    );
     lib.addClass(derived);
 
     final Uri aspectFile = Uri.parse('file:///aspect.dart');
-    final Library aspectLib =
-        Library(Uri.parse('package:t/aspect.dart'), fileUri: aspectFile);
+    final Library aspectLib = Library(
+      Uri.parse('package:t/aspect.dart'),
+      fileUri: aspectFile,
+    );
     final Class aspectCls = Class(name: 'Aspect', fileUri: aspectFile);
     aspectLib.addClass(aspectCls);
     final Procedure extra = Procedure(
-        Name('extra'),
-        ProcedureKind.Method,
-        FunctionNode(EmptyStatement(),
-            positionalParameters: <PositionalParameter>[
-              PositionalParameter(cosmeticName: 'pc')
-            ]),
-        fileUri: aspectFile);
+      Name('extra'),
+      ProcedureKind.Method,
+      FunctionNode(
+        EmptyStatement(),
+        positionalParameters: PositionalParameterList(
+          PositionalParameter(parameterName: 'pc'),
+        ),
+      ),
+      fileUri: aspectFile,
+    );
     aspectCls.addProcedure(extra);
 
     final AopItemInfo item = AopItemInfo(
@@ -55,17 +63,17 @@ void main() {
 
     bool threw = false;
     try {
-      AopAddImplTransformer(<AopItemInfo>[item], <Uri, Source>{})
-          .visitLibrary(lib);
+      AopAddImplTransformer(<AopItemInfo>[
+        item,
+      ], <Uri, Source>{}).visitLibrary(lib);
     } catch (_) {
       threw = true;
     }
     check(!threw, 'no throw walking the superclass chain to a null root');
     check(
-        derived.procedures
-            .where((Procedure p) => p.name.text == 'extra')
-            .isEmpty,
-        'no method added when superCls does not match');
+      derived.procedures.where((Procedure p) => p.name.text == 'extra').isEmpty,
+      'no method added when superCls does not match',
+    );
   });
 
   group('inject: non-block advice body degrades without throwing', () {
@@ -74,22 +82,30 @@ void main() {
     final Class cls = Class(name: 'T', fileUri: file);
     lib.addClass(cls);
     final Procedure m = Procedure(
-        Name('m'),
-        ProcedureKind.Method,
-        FunctionNode(Block(<Statement>[ReturnStatement(IntLiteral(0))]),
-            returnType: const DynamicType()),
-        fileUri: file);
+      Name('m'),
+      ProcedureKind.Method,
+      FunctionNode(
+        Block(<Statement>[ReturnStatement(IntLiteral(0))]),
+        returnType: const DynamicType(),
+      ),
+      fileUri: file,
+    );
     cls.addProcedure(m);
 
     // Aspect advice with a NON-block body (e.g. an `=> expr` method).
     final Uri aspectFile = Uri.parse('file:///aspect.dart');
-    final Library aspectLib =
-        Library(Uri.parse('package:t/aspect.dart'), fileUri: aspectFile);
+    final Library aspectLib = Library(
+      Uri.parse('package:t/aspect.dart'),
+      fileUri: aspectFile,
+    );
     final Class aspectCls = Class(name: 'Aspect', fileUri: aspectFile);
     aspectLib.addClass(aspectCls);
-    final Procedure adv = Procedure(Name('adv'), ProcedureKind.Method,
-        FunctionNode(ReturnStatement(IntLiteral(0))),
-        fileUri: aspectFile);
+    final Procedure adv = Procedure(
+      Name('adv'),
+      ProcedureKind.Method,
+      FunctionNode(ReturnStatement(IntLiteral(0))),
+      fileUri: aspectFile,
+    );
     aspectCls.addProcedure(adv);
 
     final AopItemInfo item = AopItemInfo(
@@ -107,23 +123,30 @@ void main() {
       'package:t/aspect.dart': aspectLib,
     };
     final Map<Uri, Source> uriToSource = <Uri, Source>{
-      file: Source(<int>[0], Uint8List.fromList(<int>[120]), lib.importUri,
-          lib.fileUri),
+      file: Source(
+        <int>[0],
+        Uint8List.fromList(<int>[120]),
+        lib.importUri,
+        lib.fileUri,
+      ),
     };
 
     bool threw = false;
     try {
-      AopInjectImplTransformer(<AopItemInfo>[item], libMap, uriToSource)
-          .aopTransform();
+      AopInjectImplTransformer(
+        <AopItemInfo>[item],
+        libMap,
+        uriToSource,
+      ).aopTransform();
     } catch (_) {
       threw = true;
     }
     check(!threw, 'non-block advice body does not throw (degrades)');
     final Block body = m.function.body as Block;
     check(
-        body.statements.length == 1 &&
-            body.statements.first is ReturnStatement,
-        'target method body left unchanged');
+      body.statements.length == 1 && body.statements.first is ReturnStatement,
+      'target method body left unchanged',
+    );
   });
 
   finish();

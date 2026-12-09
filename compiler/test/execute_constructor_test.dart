@@ -16,8 +16,10 @@ import '_harness.dart';
 
 void main() {
   final Uri targetFile = Uri.parse('file:///target.dart');
-  final Library targetLib =
-      Library(Uri.parse('package:t/target.dart'), fileUri: targetFile);
+  final Library targetLib = Library(
+    Uri.parse('package:t/target.dart'),
+    fileUri: targetFile,
+  );
   final Class foo = Class(name: 'Foo', fileUri: targetFile);
   targetLib.addClass(foo);
   final Statement ctorBody = EmptyStatement();
@@ -31,10 +33,12 @@ void main() {
   final Procedure advice = Procedure(
     Name('advice'),
     ProcedureKind.Method,
-    FunctionNode(EmptyStatement(),
-        positionalParameters: <PositionalParameter>[
-          PositionalParameter(cosmeticName: 'pc'),
-        ]),
+    FunctionNode(
+      EmptyStatement(),
+      positionalParameters: PositionalParameterList(
+        PositionalParameter(parameterName: 'pc'),
+      ),
+    ),
     isStatic: true,
     fileUri: targetFile,
   );
@@ -65,10 +69,13 @@ void main() {
     }
 
     check(!threw, 'transform does not throw on constructor @Execute');
-    check(identical(ctor.function.body, ctorBody),
-        'constructor body left unmodified');
-    final bool reported = diagnostics
-        .any((String d) => d.contains('constructor @Execute is not supported'));
+    check(
+      identical(ctor.function.body, ctorBody),
+      'constructor body left unmodified',
+    );
+    final bool reported = diagnostics.any(
+      (String d) => d.contains('constructor @Execute is not supported'),
+    );
     check(reported, 'an UNSUPPORTED diagnostic was emitted');
   });
 

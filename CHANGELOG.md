@@ -1,3 +1,7 @@
+## 0.3.3
+
+- Support Flutter 3.50.2 / Dart 3.14.2.
+
 ## 0.3.2
 
 - Support Flutter 3.47.9 / Dart 3.13.7.

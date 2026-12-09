@@ -21,13 +21,15 @@ const String _creationLocationParameterName =
 const String _locationFieldName = r'aopLocation';
 
 bool _hasNamedParameter(FunctionNode function, String name) {
-  return function.namedParameters
-      .any((NamedParameter parameter) => parameter.parameterName == name);
+  return function.namedParameters.any(
+    (NamedParameter parameter) => parameter.parameterName == name,
+  );
 }
 
 bool _hasNamedArgument(Arguments arguments, String argumentName) {
-  return arguments.named
-      .any((NamedExpression argument) => argument.name == argumentName);
+  return arguments.named.any(
+    (NamedExpression argument) => argument.name == argumentName,
+  );
 }
 
 NamedParameter? _getNamedParameter(
@@ -74,18 +76,21 @@ void _maybeAddCreationLocationArgument(
     }
   }
 
-  final NamedExpression namedArgument =
-      new NamedExpression(_creationLocationParameterName, creationLocation);
+  final NamedExpression namedArgument = new NamedExpression(
+    _creationLocationParameterName,
+    creationLocation,
+  );
   namedArgument.parent = arguments;
-  arguments.named.add(namedArgument);
+  final NamedExpressionList existing = arguments.named;
+  arguments.named = NamedExpressionList.generate(
+    existing.length + 1,
+    (int i) => i < existing.length ? existing[i] : namedArgument,
+  );
 }
 
 /// Adds a named parameter to a function if the function does not already have
 /// a named parameter with the name or optional positional parameters.
-bool _maybeAddNamedParameter(
-  FunctionNode function,
-  NamedParameter variable,
-) {
+bool _maybeAddNamedParameter(FunctionNode function, NamedParameter variable) {
   if (_hasNamedParameter(function, _creationLocationParameterName)) {
     // Gracefully handle if this method is called on a function that has already
     // been transformed.
@@ -97,7 +102,11 @@ bool _maybeAddNamedParameter(
     return false;
   }
   variable.parent = function;
-  function.namedParameters.add(variable);
+  final NamedParameterList existing = function.namedParameters;
+  function.namedParameters = NamedParameterList.generate(
+    existing.length + 1,
+    (int i) => i < existing.length ? existing[i] : variable,
+  );
   return true;
 }
 
@@ -149,9 +158,9 @@ class _WidgetCallSiteTransformer extends Transformer {
     required Class widgetClass,
     required Class locationClass,
     required WidgetCreatorTracker tracker,
-  })  : _widgetClass = widgetClass,
-        _locationClass = locationClass,
-        _tracker = tracker;
+  }) : _widgetClass = widgetClass,
+       _locationClass = locationClass,
+       _tracker = tracker;
 
   /// Builds a call to the const constructor of the _Location
   /// object specifying the location where a constructor call was made and
@@ -174,12 +183,18 @@ class _WidgetCallSiteTransformer extends Transformer {
       new NamedExpression('column', new IntLiteral(location.column)),
       if (name != null) new NamedExpression('name', new StringLiteral(name)),
       if (ownerImportUri != null)
-        new NamedExpression('ownerImportUri', new StringLiteral(ownerImportUri))
+        new NamedExpression(
+          'ownerImportUri',
+          new StringLiteral(ownerImportUri),
+        ),
     ];
 
     return new ConstructorInvocation(
       _locationClass.constructors.first,
-      new Arguments(<Expression>[], named: arguments),
+      new Arguments(
+        ExpressionList.empty,
+        named: NamedExpressionList.from(arguments),
+      ),
       isConst: true,
     );
   }
@@ -187,13 +202,14 @@ class _WidgetCallSiteTransformer extends Transformer {
   @override
   Procedure visitProcedure(Procedure node) {
     if (_isWidgetFactory(node)) {
-      final NamedParameter locationParameter =
-          node.function.namedParameters.firstWhere(
-        (parameter) =>
-            parameter.parameterName == _creationLocationParameterName,
+      final NamedParameter locationParameter = node.function.namedParameters
+          .firstWhere(
+            (parameter) =>
+                parameter.parameterName == _creationLocationParameterName,
+          );
+      _currentExtensionFactoryLocationParameter = VariableGet(
+        locationParameter,
       );
-      _currentExtensionFactoryLocationParameter =
-          VariableGet(locationParameter);
       node.transformChildren(this);
       _currentExtensionFactoryLocationParameter = null;
       return node;
@@ -254,8 +270,12 @@ class _WidgetCallSiteTransformer extends Transformer {
         // factory method to a const constructor call, so we fallback to
         // passing the location of the constructor call.
         isConst) {
-      location =
-          _computeLocation(node, function, constructedClass, isConst: isConst);
+      location = _computeLocation(
+        node,
+        function,
+        constructedClass,
+        isConst: isConst,
+      );
     }
     _maybeAddCreationLocationArgument(
       node.arguments,
@@ -297,7 +317,9 @@ class _WidgetCallSiteTransformer extends Transformer {
     if (constructedClass != null &&
         _currentFactory != null &&
         _tracker._isSubclassOf(
-            constructedClass, _currentFactory!.enclosingClass!) &&
+          constructedClass,
+          _currentFactory!.enclosingClass!,
+        ) &&
         // If the constructor invocation is constant we cannot refer to the
         // location parameter of the surrounding factory since it isn't a
         // constant expression.
@@ -323,7 +345,8 @@ class _WidgetCallSiteTransformer extends Transformer {
 
     return _constructLocation(
       node.location!,
-      name: constructedClass?.name ??
+      name:
+          constructedClass?.name ??
           // For extension factory methods we use the name of the method.
           (function.parent! as Procedure).name.text,
       ownerImportUri: ownerImportUri,
@@ -332,15 +355,18 @@ class _WidgetCallSiteTransformer extends Transformer {
 
   void enterLibrary(Library library) {
     assert(
-        _currentLibrary == null,
-        "Attempting to enter library '${library.fileUri}' "
-        "without having exited library '${_currentLibrary!.fileUri}'.");
+      _currentLibrary == null,
+      "Attempting to enter library '${library.fileUri}' "
+      "without having exited library '${_currentLibrary!.fileUri}'.",
+    );
     _currentLibrary = library;
   }
 
   void exitLibrary() {
-    assert(_currentLibrary != null,
-        "Attempting to exit a library without having entered one.");
+    assert(
+      _currentLibrary != null,
+      "Attempting to exit a library without having entered one.",
+    );
     _currentLibrary = null;
   }
 }
@@ -416,14 +442,18 @@ class WidgetCreatorTracker {
   /// This method should only be called for classes that implement but do not
   /// extend [Widget].
   void _transformClassImplementingWidget(
-      Class clazz, ChangedStructureNotifier? changedStructureNotifier) {
-    if (clazz.fields
-        .any((Field field) => field.name.text == _locationFieldName)) {
+    Class clazz,
+    ChangedStructureNotifier? changedStructureNotifier,
+  ) {
+    if (clazz.fields.any(
+      (Field field) => field.name.text == _locationFieldName,
+    )) {
       // This class has already been transformed. Skip
       return;
     }
-    clazz.implementedTypes
-        .add(new Supertype(_hasCreationLocationClass, <DartType>[]));
+    clazz.implementedTypes.add(
+      new Supertype(_hasCreationLocationClass, DartTypeList.empty),
+    );
     changedStructureNotifier?.registerClassHierarchyChange(clazz);
 
     // We intentionally use the library context of the _HasCreationLocation
@@ -433,17 +463,18 @@ class WidgetCreatorTracker {
       _locationFieldName,
       _hasCreationLocationClass.enclosingLibrary,
     );
-    final Field locationField = new Field.immutable(fieldName,
-        type:
-            new InterfaceType(_locationClass, clazz.enclosingLibrary.nullable),
-        isFinal: true,
-        fieldReference: clazz.reference.canonicalName
-            ?.getChildFromFieldWithName(fieldName)
-            .reference,
-        getterReference: clazz.reference.canonicalName
-            ?.getChildFromFieldGetterWithName(fieldName)
-            .reference,
-        fileUri: clazz.fileUri);
+    final Field locationField = new Field.immutable(
+      fieldName,
+      type: new InterfaceType(_locationClass, clazz.enclosingLibrary.nullable),
+      isFinal: true,
+      fieldReference: clazz.reference.canonicalName
+          ?.getChildFromFieldWithName(fieldName)
+          .reference,
+      getterReference: clazz.reference.canonicalName
+          ?.getChildFromFieldGetterWithName(fieldName)
+          .reference,
+      fileUri: clazz.fileUri,
+    );
     clazz.addField(locationField);
 
     final Set<Constructor> _handledConstructors =
@@ -453,10 +484,12 @@ class WidgetCreatorTracker {
       if (!_handledConstructors.add(constructor)) {
         return;
       }
-      assert(!_hasNamedParameter(
-        constructor.function,
-        _creationLocationParameterName,
-      ));
+      assert(
+        !_hasNamedParameter(
+          constructor.function,
+          _creationLocationParameterName,
+        ),
+      );
       final NamedParameter variable = new NamedParameter(
         parameterName: _creationLocationParameterName,
         type: new InterfaceType(
@@ -491,7 +524,8 @@ class WidgetCreatorTracker {
       }
       if (!hasRedirectingInitializer) {
         constructor.initializers.add(
-            new FieldInitializer(locationField, new VariableGet(variable)));
+          new FieldInitializer(locationField, new VariableGet(variable)),
+        );
         // TODO(jacobr): add an assert verifying the locationField is not
         // null. Currently, we cannot safely add this assert because we do not
         // handle Widget classes with optional positional arguments. There are
@@ -526,8 +560,11 @@ class WidgetCreatorTracker {
   /// changed. This is necessary for instance when doing an incremental
   /// compilation where the class hierarchy is kept between compiles and thus
   /// has to be kept up to date.
-  void transform(Component module, List<Library> libraries,
-      ChangedStructureNotifier? changedStructureNotifier) {
+  void transform(
+    Component module,
+    List<Library> libraries,
+    ChangedStructureNotifier? changedStructureNotifier,
+  ) {
     if (libraries.isEmpty) {
       return;
     }
@@ -567,10 +604,10 @@ class WidgetCreatorTracker {
     // Transform call sites to pass the location parameter.
     final _WidgetCallSiteTransformer callsiteTransformer =
         new _WidgetCallSiteTransformer(
-      widgetClass: _widgetClass,
-      locationClass: _locationClass,
-      tracker: this,
-    );
+          widgetClass: _widgetClass,
+          locationClass: _locationClass,
+          tracker: this,
+        );
 
     for (Library library in libraries) {
       callsiteTransformer.enterLibrary(library);
@@ -619,10 +656,11 @@ class WidgetCreatorTracker {
   }
 
   void _transformWidgetConstructors(
-      Set<Library> librariesToBeTransformed,
-      Set<Class> transformedClasses,
-      Class clazz,
-      ChangedStructureNotifier? changedStructureNotifier) {
+    Set<Library> librariesToBeTransformed,
+    Set<Class> transformedClasses,
+    Class clazz,
+    ChangedStructureNotifier? changedStructureNotifier,
+  ) {
     if (!_isSubclassOfWidget(clazz) ||
         !librariesToBeTransformed.contains(clazz.enclosingLibrary) ||
         !transformedClasses.add(clazz)) {
@@ -682,7 +720,9 @@ class WidgetCreatorTracker {
         hasDeclaredDefaultValue: true,
       );
       if (_hasNamedParameter(
-          constructor.function, _creationLocationParameterName)) {
+        constructor.function,
+        _creationLocationParameterName,
+      )) {
         // Constructor was already rewritten.
         // TODO(jacobr): is this case actually hit?
         return;
